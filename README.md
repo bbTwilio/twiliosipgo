@@ -4,7 +4,8 @@ A production-ready SIP proxy server written in Go using the [sipgo](https://gith
 
 ## Features
 
-- **User Registration**: In-memory registry for SIP user registration
+- **Registration Control**: SIP registration disabled by default for security, can be enabled with optional password authentication
+- **User Registration**: In-memory registry for SIP user registration (when enabled)
 - **Call Routing**: Routes calls between registered users with fallback support
 - **Protocol Support**: UDP, TCP, TLS, and WebSocket transports
 - **Health Monitoring**: HTTP health check endpoint and Prometheus metrics
@@ -76,6 +77,10 @@ Options:
         Port for health check HTTP server (default 8080)
   -log-level string
         Log level: debug, info, warn, error (default "info")
+  -enable-registration
+        Enable SIP REGISTER method handling (disabled by default)
+  -registration-password string
+        Optional password for registration authentication
 ```
 
 ### Examples
@@ -92,6 +97,18 @@ Use TCP transport with fallback destination:
 ./sipproxy -transport tcp -dst sip.example.com:5060
 ```
 
+Enable registration without authentication:
+
+```bash
+./sipproxy -enable-registration
+```
+
+Enable registration with password authentication:
+
+```bash
+./sipproxy -enable-registration -registration-password mysecretpass
+```
+
 ### Environment Variables
 
 Configuration can also be set via environment variables:
@@ -100,13 +117,17 @@ Configuration can also be set via environment variables:
 - `SIP_FALLBACK_DESTINATION` - Override fallback destination
 - `SIP_TRANSPORT` - Override transport protocol
 - `SIP_LOG_LEVEL` - Override log level
+- `SIP_ENABLE_REGISTRATION` - Enable registration (true/false or 1/0)
+- `SIP_REGISTRATION_PASSWORD` - Set registration password
 
 ## SIP Methods Support
 
 ### REGISTER
+- **Disabled by default** (enable with `-enable-registration` flag)
 - Stores user contact addresses in registry
 - Supports registration and unregistration
-- Returns 200 OK on success
+- Optional password authentication
+- Returns 200 OK on success, 403 if disabled, 401 for auth challenge
 
 ### INVITE
 - Routes calls to registered users

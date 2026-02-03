@@ -23,6 +23,12 @@ type Config struct {
 
 	// LogLevel controls logging verbosity
 	LogLevel string
+
+	// EnableRegistration enables/disables SIP REGISTER method handling
+	EnableRegistration bool
+
+	// RegistrationPassword is the optional password for registration authentication
+	RegistrationPassword string
 }
 
 // Parse parses configuration from command-line flags and environment variables
@@ -35,6 +41,8 @@ func Parse() (*Config, error) {
 	flag.StringVar(&cfg.Transport, "transport", "udp", "Transport protocol (udp, tcp, tls, ws)")
 	flag.IntVar(&cfg.HealthPort, "health-port", 8080, "Port for health check HTTP server")
 	flag.StringVar(&cfg.LogLevel, "log-level", "info", "Log level (debug, info, warn, error)")
+	flag.BoolVar(&cfg.EnableRegistration, "enable-registration", false, "Enable SIP REGISTER method handling (disabled by default)")
+	flag.StringVar(&cfg.RegistrationPassword, "registration-password", "", "Optional password for registration authentication")
 
 	flag.Parse()
 
@@ -53,6 +61,14 @@ func Parse() (*Config, error) {
 
 	if env := os.Getenv("SIP_LOG_LEVEL"); env != "" {
 		cfg.LogLevel = env
+	}
+
+	if env := os.Getenv("SIP_ENABLE_REGISTRATION"); env != "" {
+		cfg.EnableRegistration = strings.ToLower(env) == "true" || env == "1"
+	}
+
+	if env := os.Getenv("SIP_REGISTRATION_PASSWORD"); env != "" {
+		cfg.RegistrationPassword = env
 	}
 
 	// Validate configuration
@@ -101,6 +117,11 @@ func (c *Config) Validate() error {
 
 // String returns a string representation of the configuration
 func (c *Config) String() string {
-	return fmt.Sprintf("Config{ListenAddress: %s, FallbackDestination: %s, Transport: %s, HealthPort: %d, LogLevel: %s}",
-		c.ListenAddress, c.FallbackDestination, c.Transport, c.HealthPort, c.LogLevel)
+	// Mask password if set
+	maskedPassword := ""
+	if c.RegistrationPassword != "" {
+		maskedPassword = "***"
+	}
+	return fmt.Sprintf("Config{ListenAddress: %s, FallbackDestination: %s, Transport: %s, HealthPort: %d, LogLevel: %s, EnableRegistration: %v, RegistrationPassword: %s}",
+		c.ListenAddress, c.FallbackDestination, c.Transport, c.HealthPort, c.LogLevel, c.EnableRegistration, maskedPassword)
 }

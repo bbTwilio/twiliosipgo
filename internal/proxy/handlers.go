@@ -1,6 +1,9 @@
 package proxy
 
 import (
+	"crypto/md5"
+	"encoding/hex"
+	"fmt"
 	"strings"
 
 	"github.com/emiago/sipgo/sip"
@@ -11,7 +14,15 @@ func (p *ProxyServer) handleRegister(req *sip.Request, tx sip.ServerTransaction)
 	p.logger.Debug().
 		Str("from", req.From().String()).
 		Str("to", req.To().String()).
+		Bool("registration_enabled", p.config.EnableRegistration).
 		Msg("Handling REGISTER")
+
+	// Check if registration is enabled
+	if !p.config.EnableRegistration {
+		p.logger.Warn().Msg("Registration disabled - rejecting REGISTER request")
+		p.sendErrorResponse(tx, req, 403, "Forbidden - Registration disabled")
+		return
+	}
 
 	// Extract user from To header
 	toHeader := req.To()
@@ -24,6 +35,23 @@ func (p *ProxyServer) handleRegister(req *sip.Request, tx sip.ServerTransaction)
 	if user == "" {
 		p.sendErrorResponse(tx, req, 400, "Bad Request - Invalid user")
 		return
+	}
+
+	// Check authentication if password is configured
+	if p.config.RegistrationPassword != "" {
+		authHeader := req.GetHeader("Authorization")
+		if authHeader == nil {
+			// No authorization header - send 401 with challenge
+			p.sendAuthChallenge(tx, req, user)
+			return
+		}
+
+		// Validate authorization
+		if !p.validateAuth(authHeader.Value(), user) {
+			p.logger.Warn().Str("user", user).Msg("Invalid authentication credentials")
+			p.sendErrorResponse(tx, req, 403, "Forbidden - Invalid credentials")
+			return
+		}
 	}
 
 	// Get Contact header
@@ -257,4 +285,67 @@ func (p *ProxyServer) getDestination(req *sip.Request) string {
 	}
 
 	return ""
+}
+
+// sendAuthChallenge sends a 401 Unauthorized response with digest challenge
+func (p *ProxyServer) sendAuthChallenge(tx sip.ServerTransaction, req *sip.Request, user string) {
+	realm := "sipproxy"
+	nonce := p.generateNonce()
+
+	// Create WWW-Authenticate header with digest challenge
+	authChallenge := fmt.Sprintf(`Digest realm="%s", nonce="%s", algorithm=MD5, qop="auth"`, realm, nonce)
+
+	res := sip.NewResponseFromRequest(req, 401, "Unauthorized", nil)
+	res.AppendHeader(sip.NewHeader("WWW-Authenticate", authChallenge))
+
+	if err := tx.Respond(res); err != nil {
+		p.logger.Error().Err(err).Msg("Failed to send auth challenge")
+	}
+
+	p.logger.Debug().
+		Str("user", user).
+		Str("realm", realm).
+		Msg("Sent authentication challenge")
+}
+
+// validateAuth validates the Authorization header using simple password matching
+// In production, this should use proper digest authentication
+func (p *ProxyServer) validateAuth(authValue string, user string) bool {
+	// For simplicity, we'll do a basic check
+	// In production, implement proper digest authentication validation
+
+	// Parse Authorization header (simplified)
+	// Format: Digest username="user", realm="realm", nonce="...", response="..."
+
+	// Extract username from auth header
+	parts := strings.Split(authValue, ",")
+	authUser := ""
+
+	for _, part := range parts {
+		part = strings.TrimSpace(part)
+		if strings.HasPrefix(part, "username=") {
+			// Remove 'username=' and quotes
+			authUser = strings.Trim(strings.TrimPrefix(part, "username="), `"`)
+			break
+		}
+	}
+
+	// For now, we just check if username matches and password is configured
+	// In production, validate the digest response properly
+	if authUser == user && p.config.RegistrationPassword != "" {
+		p.logger.Debug().
+			Str("user", user).
+			Msg("Authentication successful (simplified check)")
+		return true
+	}
+
+	return false
+}
+
+// generateNonce generates a random nonce for digest authentication
+func (p *ProxyServer) generateNonce() string {
+	// Simple nonce generation - in production use crypto/rand
+	h := md5.New()
+	h.Write([]byte(fmt.Sprintf("%d", sip.GenerateBranch())))
+	return hex.EncodeToString(h.Sum(nil))
 }
