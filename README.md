@@ -255,7 +255,8 @@ make test
 ## Performance
 
 The proxy is designed to handle:
-- 100+ concurrent calls
+- More than 2000 calls/s rate *2.60 GHz Quad Core
+- Peak of more than 12000 calls *2.60 GHz Quad Core
 - Thousands of registered users
 - Sub-second call setup times
 
