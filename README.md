@@ -249,6 +249,53 @@ docker run -d \
   twiliosipgo:latest
 ```
 
+## Cloud Deployment
+
+### AWS (Terraform)
+
+Deploy to AWS with automated infrastructure provisioning using Terraform:
+
+```bash
+cd terraform/environments/dev
+terraform init
+terraform apply
+```
+
+See [AWS Terraform Deployment Guide](docs/deployment/aws-terraform.md) for detailed instructions.
+
+**Features**:
+- Automated VPC and networking setup
+- Network Load Balancer for high availability
+- CloudWatch monitoring and logging
+- Security groups with configurable rules
+- Single-command deployment
+- Elastic IP for static addressing
+
+**Requirements**:
+- Terraform >= 1.5.0
+- AWS CLI configured
+- AWS account with appropriate permissions
+
+**What Gets Deployed**:
+- VPC with public subnets across multiple availability zones
+- EC2 instance running SIP proxy in Docker
+- Network Load Balancer (UDP + TCP on port 5060)
+- CloudWatch Logs and Metrics
+- IAM roles with least-privilege permissions
+- Security groups for SIP and health check traffic
+
+**Estimated Cost**: ~$50-60/month for dev environment
+
+After deployment, you'll receive outputs including:
+- Network Load Balancer DNS name (use this for SIP clients)
+- Instance public IP
+- Health check URL
+- Registry debug URL
+
+For troubleshooting and operations, see:
+- [Troubleshooting Guide](docs/operations/troubleshooting.md)
+- [Terraform Infrastructure Documentation](terraform/README.md)
+
 ## Development
 
 ### Project Structure
